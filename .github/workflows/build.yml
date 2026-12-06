@@ -34,14 +34,19 @@ jobs:
 
           git fetch --tags --force origin >/dev/null 2>&1 || true
 
-          LAST_NUM=$(git ls-remote --tags origin \
-            | awk '{print $2}' \
-            | sed 's#^refs/tags/##' \
-            | sed 's/\^{}$//' \
-            | grep -E '^v?[0-9]+$' \
-            | sed 's/^v//' \
-            | sort -n \
-            | tail -n1 || true)
+          LAST_NUM=$(git ls-remote --tags origin | awk '
+            BEGIN { max = -1 }
+            {
+              tag = $2
+              sub(/^refs\/tags\//, "", tag)
+              sub(/\^\{\}$/, "", tag)
+              if (tag ~ /^v?[0-9]+$/) {
+                sub(/^v/, "", tag)
+                if (tag + 0 > max) max = tag + 0
+              }
+            }
+            END { if (max >= 0) print max }
+          ')
 
           if [ -z "${LAST_NUM:-}" ]; then
             NEXT_NUM=1
@@ -78,7 +83,8 @@ jobs:
             ! -name '*-sources.jar' \
             ! -name '*-javadoc.jar' \
             ! -name '*-tests.jar' \
-            | head -n 1 || true)
+            | sort \
+            | awk 'NR == 1 { print }')
 
           if [ -z "${JAR_FILE:-}" ]; then
             echo "❌ ERROR: No JAR found in target/"
@@ -100,11 +106,18 @@ jobs:
           NEXT_NUM=${{ steps.package.outputs.next_number }}
           REPO_URL="${{ github.server_url }}/${{ github.repository }}"
 
-          PREV_TAG=$(git tag --list \
-            | grep -E '^v?[0-9]+$' \
-            | sed 's/^v//' \
-            | sort -n \
-            | awk -v n="$NEXT_NUM" '$1 < n {last=$1} END {if (last) print last}')
+          PREV_TAG=$(git tag --list | awk -v n="$NEXT_NUM" '
+            BEGIN { max = -1; tag = "" }
+            /^v?[0-9]+$/ {
+              num = $0
+              sub(/^v/, "", num)
+              if (num + 0 < n + 0 && num + 0 > max) {
+                max = num + 0
+                tag = $0
+              }
+            }
+            END { if (tag != "") print tag }
+          ')
 
           {
             echo "**Build #${NEXT_NUM}**"
@@ -116,9 +129,9 @@ jobs:
               echo ""
               git log -n 50 --pretty=format:"- %s ([%h](${REPO_URL}/commit/%H))"
             else
-              echo "_Changes since v${PREV_TAG}_"
+              echo "_Changes since ${PREV_TAG}_"
               echo ""
-              git log "v${PREV_TAG}..HEAD" --pretty=format:"- %s ([%h](${REPO_URL}/commit/%H))"
+              git log "${PREV_TAG}..HEAD" --pretty=format:"- %s ([%h](${REPO_URL}/commit/%H))"
             fi
             echo ""
           } > CHANGELOG.md
