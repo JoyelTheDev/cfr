@@ -36,6 +36,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javaVersion>25</javaVersion>
         <maven.compiler.release>${javaVersion}</maven.compiler.release>
+        <build.number>dev</build.number>
     </properties>
 
     <dependencies>
