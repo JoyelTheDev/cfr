@@ -18,6 +18,7 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+          submodules: recursive
 
       - name: Setup JDK 25
         uses: actions/setup-java@v6
@@ -84,7 +85,7 @@ jobs:
             exit 1
           fi
 
-          JAR_NAME="cfr-${NEXT_NUM}.jar"
+          JAR_NAME="jfr-${NEXT_NUM}.jar"
           cp "$JAR_FILE" "$JAR_NAME"
 
           echo "✅ Found JAR: $JAR_FILE"
@@ -99,7 +100,6 @@ jobs:
           NEXT_NUM=${{ steps.package.outputs.next_number }}
           REPO_URL="${{ github.server_url }}/${{ github.repository }}"
 
-          # Highest existing numeric tag strictly below NEXT_NUM
           PREV_TAG=$(git tag --list \
             | grep -E '^v?[0-9]+$' \
             | sed 's/^v//' \
